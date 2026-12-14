@@ -27,83 +27,28 @@ PROGRESS:
    (manual game log + dashboard, saved in localStorage; Riot API can auto-fill later), Assets/kda.jpg (wallpaper).
  - 2026-12-13: stats.js also gives ONE goal for the next game (worst stat) and a tilt check (winrate after losses).
    NOTE: the repo folder is named Assets (capital A). GitHub Pages is case-sensitive.
+ - 2026-12-13: REDESIGN: style.css (all colors/fonts live there). Tabs: Matchup, Builds, Stats, Journal (journal.js, works now)
+   + Heatmap, Climb, Early game (placeholders, need Riot key).
  - 2026-12-13: K/DA wallpaper (Assets/kda.jpg, his own pic, personal use). Real item rules: enemy AD/AP mix, healers,
    assassins, tanks -> boots, armor/MR, anti-heal, penetration. Item names looked up in Data Dragon item.json.
 NEXT: ask which champs/role he plays; real item rules from enemy damage mix; hand-written runes/skills file;
  then Riot personal key + Worker for the stats dashboard.
 -->
-<style>
-:root{--bg1:#1a0733;--bg2:#2b0a4d;--bg3:#4a0f58;--glow:rgba(255,62,165,.35);--panel:rgba(32,10,58,.62);--line:rgba(255,92,190,.4);--ink:#fdeeff;--muted:#c7a6e8;--pink:#ff3ea5;--violet:#9b5cff;--orange:#ff9a4d;--veil:rgba(26,7,51,.68)}
-[data-theme="light"]{--bg1:#fff1f8;--bg2:#ffd9ee;--bg3:#e8d4ff;--glow:rgba(255,62,165,.25);--panel:rgba(255,255,255,.75);--line:rgba(214,40,140,.35);--ink:#2a0d44;--muted:#6b4a8a;--pink:#e0187e;--violet:#6d2fd1;--orange:#e8742a;--veil:rgba(255,241,248,.78)}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{min-height:100vh;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;
- background:radial-gradient(70% 45% at 50% 0%,var(--glow),transparent 70%),linear-gradient(var(--veil),var(--veil)),url(Assets/kda.jpg) center top/cover no-repeat,linear-gradient(180deg,var(--bg1),var(--bg2) 55%,var(--bg3));background-attachment:fixed}
-.sun{position:fixed;left:50%;bottom:-170px;width:460px;height:460px;margin-left:-230px;border-radius:50%;z-index:-1;opacity:.55;
- background:linear-gradient(180deg,var(--orange),var(--pink) 55%,var(--violet));
- -webkit-mask-image:repeating-linear-gradient(180deg,#000 0 16px,transparent 16px 22px);mask-image:repeating-linear-gradient(180deg,#000 0 16px,transparent 16px 22px)}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}
-.logo{margin:0;font-size:1.5rem;font-weight:900;font-style:italic;letter-spacing:.04em;
- background:linear-gradient(90deg,var(--orange),var(--pink) 45%,var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px var(--glow))}
-button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
-.ghost{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 14px}
-nav{display:flex;gap:8px;padding:0 18px 10px;overflow-x:auto}
-nav button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:700;color:var(--muted);white-space:nowrap}
-nav button.on{color:var(--ink);border-color:var(--pink);text-shadow:0 0 14px var(--pink)}
-main{max-width:760px;margin:0 auto;padding:6px 16px 120px}
-.view{display:none}.view.on{display:block}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 28px var(--glow)}
-h2{margin:0 0 4px;font-size:1.25rem}
-.muted{color:var(--muted);font-size:.92rem;margin:0 0 12px}
-#slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.slot{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:104px;padding:8px;border-radius:14px;background:rgba(0,0,0,.18);border:1px dashed var(--line);transition:transform .15s,box-shadow .15s}
-.slot:hover{transform:translateY(-2px);box-shadow:0 0 18px var(--glow)}
-.slot.me{grid-column:1/-1;flex-direction:row;gap:12px;border:1px solid var(--pink)}
-.slot img{width:54px;height:54px;border-radius:12px;border:2px solid var(--pink)}
-.slot b{font-size:1.8rem;color:var(--pink)}
-.slot small{color:var(--muted);font-size:.75rem}
-.slot span{font-weight:700;font-size:.9rem}
-.cta{display:block;width:100%;margin-top:14px;padding:14px;border:0;border-radius:14px;font-weight:800;color:#fff;background:linear-gradient(90deg,var(--pink),var(--violet));box-shadow:0 0 22px var(--glow)}
-.cta[disabled]{opacity:.4;cursor:not-allowed}
-.subs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.subs button{background:rgba(0,0,0,.18);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:.9rem}
-.subs button.on{background:linear-gradient(90deg,var(--pink),var(--violet));border-color:transparent;color:#fff}
-.sub{display:none}.sub.on{display:block}
-.mix{height:14px;border-radius:99px;background:var(--violet);overflow:hidden;margin:8px 0 4px}
-.mix i{display:block;height:100%;background:var(--orange);transition:width .4s}
-.row{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted)}
-.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
-.links a{flex:1;text-align:center;text-decoration:none;color:#fff;font-weight:700;padding:12px;border-radius:12px;background:linear-gradient(90deg,var(--pink),var(--violet))}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.tile{padding:14px;border-radius:14px;background:rgba(0,0,0,.18);border:1px solid var(--line)}
-.tile big{display:block;font-size:1.7rem;font-weight:900}
-.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.12);margin-top:8px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--orange),var(--pink));transition:width .8s}
-.badge{display:inline-block;font-size:.75rem;padding:2px 10px;border-radius:99px;border:1px solid var(--orange);color:var(--orange);margin-left:8px}
-#picker{position:fixed;inset:0;z-index:10;display:none;align-items:flex-end;justify-content:center;background:rgba(10,0,25,.72)}
-#picker.on{display:flex}
-.sheet{width:100%;max-width:600px;max-height:82vh;display:flex;flex-direction:column;background:var(--bg2);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:14px;box-shadow:0 0 40px var(--glow)}
-.sheet input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font:inherit;margin-bottom:10px}
-#grid{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:8px}
-#grid button{background:none;border:0;padding:4px;font-size:.62rem;color:var(--muted)}
-#grid img{width:100%;border-radius:10px;border:2px solid transparent}
-#grid button:hover img{border-color:var(--pink)}
-.rec{display:flex;gap:12px;align-items:center;padding:10px;margin-top:10px;border-radius:14px;background:rgba(0,0,0,.2);border:1px solid var(--line)}.rec img,.rec .ph{width:48px;height:48px;border-radius:10px;border:2px solid var(--pink);flex:none}.rec .ph{display:grid;place-items:center;font-weight:900;color:var(--pink)}.rec p{margin:2px 0 0;font-size:.85rem;color:var(--muted)}.sec{margin:16px 0 0;font-size:1rem}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form input:first-child{grid-column:1/-1}input,select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font:inherit}textarea{resize:vertical}.tips{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:.92rem}.tips li{margin:4px 0}.tile big{margin-top:2px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="sun"></div>
 <header>
-  <h1 class="logo">LEAGUE GRIND</h1>
+  <div><h1 class="logo">League <span>Grind</span></h1><p class="tag">Your matchups, your numbers, your climb.</p></div>
   <button class="ghost" id="themeBtn" type="button">Light</button>
 </header>
 <nav id="tabs">
   <button class="on" data-view="matchup">Matchup</button>
   <button data-view="builds">Builds</button>
-  <button data-view="stats">My stats</button>
+  <button data-view="stats">Stats</button>
+  <button data-view="journal">Journal</button>
+  <button class="soon" data-view="heatmap">Heatmap</button>
+  <button class="soon" data-view="climb">Climb</button>
+  <button class="soon" data-view="early">Early game</button>
 </nav>
 
 <main>
@@ -129,7 +74,8 @@ h2{margin:0 0 4px;font-size:1.25rem}
         <h3 class="sec">Adapt your build</h3>
         <div id="recs"></div>
       </div>
-      <div class="sub" id="sub-runes"><h2 id="noteTitle">Your notes</h2><p class="muted">Write your runes, skill order and reminders. Saved on this device.</p><textarea id="noteBox" rows="7" placeholder="Example: Electrocute, max Q then W, buy Zhonya vs assassins"></textarea></div>
+      <div class="sub" id="sub-runes"><h2 id="noteTitle">Your notes</h2><p class="muted">Write your runes, skill order and reminders. Saved on this device.</p><textarea id="noteBox" rows="7" placeholder="Example: Electrocute, max Q then W, buy Zhonya vs assassins"></textarea>
+        <h3 class="sec">Your past notes on this matchup</h3><div id="pastNotes"></div></div>
       <div class="sub" id="sub-skills"><div id="skillsBox"></div></div>
       <div class="sub" id="sub-lane"><div id="laneBox"></div></div>
     </div>
@@ -184,6 +130,29 @@ h2{margin:0 0 4px;font-size:1.25rem}
       <p class="muted" id="bkMsg" style="margin:8px 0 0"></p>
     </div>
   </section>
+    <section class="view" id="journal">
+    <div class="panel">
+      <h2>Post-game journal</h2>
+      <p class="muted">One or two lines after each game. Next time you pick the same matchup, your notes show up in Matchup.</p>
+      <div class="form">
+        <input id="jChamp" list="champList" placeholder="Your champion" autocomplete="off">
+        <input id="jVs" list="champList" placeholder="Lane opponent" autocomplete="off">
+        <select id="jResult"><option value="win">Win</option><option value="loss">Loss</option></select>
+        <textarea id="jText" rows="3" placeholder="What happened? What will you do differently?"></textarea>
+      </div>
+      <button class="cta" id="jAdd" type="button">Save note</button>
+      <p class="muted" id="jMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h2>Your notes</h2>
+      <input id="jFind" placeholder="Search by champion" autocomplete="off">
+      <div id="jList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="heatmap"><div class="panel"><h2>Death heatmap<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">See where on the map you die most. It is drawn from your match timelines. Unlocks once your Riot key is approved.</p></div></section>
+  <section class="view" id="climb"><div class="panel"><h2>Climb tracker<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">Your rank saved daily and charted over weeks, so you can see the climb. Unlocks with the Riot key.</p></div></section>
+  <section class="view" id="early"><div class="panel"><h2>First 10 minutes<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">Your gold and CS at 10 and 15 minutes compared with your usual. Unlocks with the Riot key.</p></div></section>
   <p class="muted" id="status" style="text-align:center">Loading champions...</p>
 </main>
 
@@ -313,6 +282,7 @@ $("#go").onclick = function () {
   $("#apTxt").textContent = "AP " + (100 - pct) + "%";
   renderRecs(recommend(en, slots[0], pct));
   renderChampTabs(slots);
+  if (window.renderPastNotes) renderPastNotes(slots);
   $("#result").hidden = false;
   $("#result").scrollIntoView({ behavior: "smooth" });
 };
@@ -337,5 +307,6 @@ $("#go").onclick = function () {
 </script>
 <script src="champ.js"></script>
 <script src="stats.js"></script>
+<script src="journal.js"></script>
 </body>
 </html>
