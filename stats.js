@@ -24,6 +24,31 @@ function addGame() {
   renderStats();
 }
 
+// Auto-import from your Cloudflare Worker. Paste your Worker URL here after you deploy it (the URL is not secret).
+var WORKER_URL = "PASTE_YOUR_WORKER_URL_HERE";
+function dispName(id) { var c = champs.filter(function (x) { return x.id === id; })[0]; return c ? c.name : id; }
+async function importGames() {
+  var msg = $("#impMsg"), btn = $("#impBtn");
+  if (WORKER_URL.indexOf("http") !== 0) { msg.textContent = "Paste your Worker URL into WORKER_URL at the top of stats.js first."; return; }
+  if (!champs.length) { msg.textContent = "Champions are still loading. Try again in a few seconds."; return; }
+  btn.disabled = true; msg.textContent = "Importing...";
+  try {
+    var r = await fetch(WORKER_URL + "?count=15");
+    var d = await r.json();
+    if (!r.ok || d.error) throw new Error(d.error || "Request failed (" + r.status + ")");
+    var have = {}; games.forEach(function (g) { if (g.id) have[g.id] = 1; });
+    var added = 0;
+    d.games.forEach(function (g) {
+      if (have[g.id]) return;
+      g.champ = dispName(g.champ); g.vs = g.vs ? dispName(g.vs) : "";
+      games.push(g); added++;
+    });
+    persist(); renderStats();
+    msg.textContent = "Imported " + added + " new game" + (added === 1 ? "" : "s") + ". " + (d.games.length - added) + " were already saved.";
+  } catch (e) { console.error("Import failed", e); msg.textContent = "Import failed: " + e.message; }
+  btn.disabled = false;
+}
+
 function removeGame(t) { games = games.filter(function (g) { return g.t !== t; }); persist(); renderStats(); }
 
 function chartSvg(rows) {
@@ -100,6 +125,7 @@ function renderStats() {
 
 $("#recent").onclick = function (e) { var b = e.target.closest("button"); if (b) removeGame(+b.dataset.t); };
 $("#gAdd").onclick = addGame;
+$("#impBtn").onclick = importGames;
 $("#gChamp").onfocus = fillChampList;
 $("#bkCopy").onclick = function () { var b = $("#bk"); b.value = JSON.stringify(games); b.select(); try { document.execCommand("copy"); } catch (e) {} $("#bkMsg").textContent = "Backup is in the box. Copy it somewhere safe."; };
 $("#bkRestore").onclick = function () {

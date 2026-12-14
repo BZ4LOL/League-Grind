@@ -32,6 +32,7 @@ PROGRESS:
    + Heatmap, Climb, Early game (placeholders, need Riot key).
  - 2026-12-13: pink text palette; phone layout (bottom menu, big tap targets). Riot ID AnuelAA#ROA (NA assumed).
    NEXT: Cloudflare Worker + auto-import of matches into Stats. NEVER put the Riot key in this repo.
+ - 2026-12-13: worker.js (Cloudflare Worker, secret RIOT_KEY) + Import button in Stats. Set WORKER_URL in stats.js.
  - 2026-12-13: K/DA wallpaper (Assets/kda.jpg, his own pic, personal use). Real item rules: enemy AD/AP mix, healers,
    assassins, tanks -> boots, armor/MR, anti-heal, penetration. Item names looked up in Data Dragon item.json.
 NEXT: ask which champs/role he plays; real item rules from enemy damage mix; hand-written runes/skills file;
@@ -93,6 +94,12 @@ NEXT: ask which champs/role he plays; real item rules from enemy damage mix; han
   </section>
 
   <section class="view" id="stats">
+    <div class="panel">
+      <h2>Import from Riot</h2>
+      <p class="muted">Pulls your last 15 games automatically. Games you already have are skipped.</p>
+      <button class="cta" id="impBtn" type="button" style="margin-top:4px">Import my recent games</button>
+      <p class="muted" id="impMsg" style="margin:8px 0 0"></p>
+    </div>
     <div class="panel">
       <h2>Log a game</h2>
       <p class="muted">Takes 20 seconds after a match. Your numbers update below.</p>
