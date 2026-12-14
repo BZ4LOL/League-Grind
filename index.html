@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>League Grind</title>
+  <style>
+    :root {
+      --bg: #eef3fa;
+      --panel: #ffffff;
+      --ink: #0f1e33;
+      --muted: #52627a;
+      --line: #c9d6e8;
+      --accent: #1f5fd6;
+      --accent-ink: #ffffff;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1626;
+      --panel: #12233b;
+      --ink: #e6eefb;
+      --muted: #9db0cc;
+      --line: #25405f;
+      --accent: #5c9bff;
+      --accent-ink: #0b1626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    button {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    main { max-width: 720px; margin: 0 auto; padding: 24px 20px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .panel h2 { margin: 0 0 6px; font-size: 1.1rem; }
+    .panel p { margin: 0; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>League Grind</h1>
+    <button id="themeBtn" type="button">Dark mode</button>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Matchup helper</h2>
+      <p>Pick your champ and the 5 enemy champs to get item suggestions. Coming next.</p>
+    </section>
+    <section class="panel">
+      <h2>My stats</h2>
+      <p>Winrate, CS/min, deaths and vision score from your matches. Coming after the matchup helper.</p>
+    </section>
+  </main>
+
+  <script>
+    // Light/dark toggle. The choice is remembered on this device.
+    const root = document.documentElement;
+    const btn = document.getElementById("themeBtn");
+
+    function setTheme(theme) {
+      root.setAttribute("data-theme", theme);
+      btn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+      try { localStorage.setItem("lg-theme", theme); } catch (e) {}
+    }
+
+    let saved = null;
+    try { saved = localStorage.getItem("lg-theme"); } catch (e) {}
+    setTheme(saved || "light");
+
+    btn.addEventListener("click", function () {
+      setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+  </script>
+</body>
+</html>
