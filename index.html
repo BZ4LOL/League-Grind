@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>League Grind</title>
+<!--
+LEAGUE GRIND: PROJECT NOTES
+Keep this comment updated after every change. To continue in a new chat, paste this whole file.
+
+GOAL: personal League of Legends tool for Braulio (only he uses it, link not shared).
+ 1. Matchup helper: pick your champ + 5 enemies -> full build order with reasons, runes, skill order, lane tips.
+ 2. Personal stats dashboard (winrate per champ, CS/min, deaths, vision score).
+SETUP: plain HTML/CSS/JS, no framework, no chart library (hand-built charts). GitHub Pages, repo League-Grind
+ (account bz4lol), live at https://bz4lol.github.io/League-Grind/ . Code pasted into the VS Code app, then pushed.
+ Braulio can't run code locally: test on the live site, check the console (F12). If broken: was it pushed? cache?
+STYLE: Apple-style DARK ONLY (no light mode): black, frosted glass, big type, pink-violet-blue gradient, K/DA hero picture. Phone-first.
+ No green as a main color. Braulio is a beginner: short step-by-step instructions only.
+RULES: $0 budget. Riot API key NEVER in front-end code (Cloudflare Worker or GitHub Action later).
+DATA: champions + icons from Riot Data Dragon (free, no key). No free official source for runes/skill order/meta:
+ hand-write a small data file for his main champs (update each patch) + links to u.gg / Lolalytics for live meta.
+ Live champ-select auto-detect is skipped (needs a PC program).
+PROGRESS:
+ - 2026-12-13: repo + Pages live. Plan agreed. New neon look with 3 views: Matchup (champ picker + rough AD/AP mix),
+   Builds (links to u.gg/Lolalytics), My stats (SAMPLE data only).
+ - 2026-12-13: FILES: index.html (page + matchup logic), champ.js (abilities, tips vs enemies, your notes), stats.js
+   (manual game log + dashboard, saved in localStorage; Riot API can auto-fill later), Assets/kda.jpg (wallpaper).
+ - 2026-12-13: stats.js also gives ONE goal for the next game (worst stat) and a tilt check (winrate after losses).
+   NOTE: the repo folder is named Assets (capital A). GitHub Pages is case-sensitive.
+ - 2026-12-13: REDESIGN: style.css (all colors/fonts live there). Tabs: Matchup, Builds, Stats, Journal (journal.js, works now)
+   + Heatmap, Climb, Early game (placeholders, need Riot key).
+ - 2026-12-13: pink text palette; phone layout (bottom menu, big tap targets). Riot ID AnuelAA#ROA (NA assumed).
+   NEXT: Cloudflare Worker + auto-import of matches into Stats. NEVER put the Riot key in this repo.
+ - 2026-12-13: worker.js (Cloudflare Worker, secret RIOT_KEY) + Import button in Stats. Set WORKER_URL in stats.js.
+ - 2026-12-13: Apple-style redesign, light mode removed. WORKER_URL set in stats.js. Worker secret name: RIOT_KEY.
+ - 2026-12-13: K/DA wallpaper (Assets/kda.jpg, his own pic, personal use). Real item rules: enemy AD/AP mix, healers,
+   assassins, tanks -> boots, armor/MR, anti-heal, penetration. Item names looked up in Data Dragon item.json.
+NEXT: ask which champs/role he plays; real item rules from enemy damage mix; hand-written runes/skills file;
+ then Riot personal key + Worker for the stats dashboard.
+-->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <h1 class="logo">League Grind</h1>
+  <p class="tag">Your matchups, your numbers, your climb.</p>
+</header>
+<nav id="tabs">
+  <button class="on" data-view="matchup">Matchup</button>
+  <button data-view="builds">Builds</button>
+  <button data-view="stats">Stats</button>
+  <button data-view="journal">Journal</button>
+  <button class="soon" data-view="heatmap">Heatmap</button>
+  <button class="soon" data-view="climb">Climb</button>
+  <button class="soon" data-view="early">Early game</button>
+</nav>
+
+<main>
+  <section class="view on" id="matchup">
+    <div class="panel">
+      <h2>Champ select</h2>
+      <p class="muted">Tap a slot, then pick a champion. Enemy 1 is your lane opponent.</p>
+      <div id="slots"></div>
+      <button class="cta" id="go" disabled>Show my matchup</button>
+    </div>
+    <div class="panel" id="result" hidden>
+      <div class="subs" id="subs">
+        <button class="on" data-sub="items">Items</button>
+        <button data-sub="runes">Runes &amp; notes</button>
+        <button data-sub="skills">Skill order</button>
+        <button data-sub="lane">Lane tips</button>
+      </div>
+      <div class="sub on" id="sub-items">
+        <h2>Enemy damage mix</h2>
+        <div class="mix"><i id="mixBar" style="width:50%"></i></div>
+        <div class="row"><span id="adTxt">AD</span><span id="apTxt">AP</span></div>
+        <p class="muted" style="margin-top:12px">Rough guess from champion ratings.</p>
+        <h3 class="sec">Adapt your build</h3>
+        <div id="recs"></div>
+      </div>
+      <div class="sub" id="sub-runes"><h2 id="noteTitle">Your notes</h2><p class="muted">Write your runes, skill order and reminders. Saved on this device.</p><textarea id="noteBox" rows="7" placeholder="Example: Electrocute, max Q then W, buy Zhonya vs assassins"></textarea>
+        <h3 class="sec">Your past notes on this matchup</h3><div id="pastNotes"></div></div>
+      <div class="sub" id="sub-skills"><div id="skillsBox"></div></div>
+      <div class="sub" id="sub-lane"><div id="laneBox"></div></div>
+    </div>
+  </section>
+
+  <section class="view" id="builds">
+    <div class="panel">
+      <h2>Meta and pro builds</h2>
+      <p class="muted" id="buildMsg">Pick your champ in Matchup first.</p>
+      <div class="links" id="buildLinks"></div>
+    </div>
+  </section>
+
+  <section class="view" id="stats">
+    <div class="panel">
+      <h2>Import from Riot</h2>
+      <p class="muted">Pulls your last 15 games automatically. Games you already have are skipped.</p>
+      <button class="cta" id="impBtn" type="button" style="margin-top:4px">Import my recent games</button>
+      <p class="muted" id="impMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h2>Log a game</h2>
+      <p class="muted">Takes 20 seconds after a match. Your numbers update below.</p>
+      <div class="form">
+        <input id="gChamp" list="champList" placeholder="Champion" autocomplete="off"><datalist id="champList"></datalist>
+        <select id="gResult"><option value="win">Win</option><option value="loss">Loss</option></select>
+        <input id="gCs" type="number" min="0" inputmode="numeric" placeholder="CS">
+        <input id="gMin" type="number" min="1" inputmode="numeric" placeholder="Minutes">
+        <input id="gDeaths" type="number" min="0" inputmode="numeric" placeholder="Deaths">
+        <input id="gVision" type="number" min="0" inputmode="numeric" placeholder="Vision score">
+      </div>
+      <button class="cta" id="gAdd" type="button">Save game</button>
+      <p class="muted" id="gMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="panel" id="sEmpty"><h2>No games yet</h2><p class="muted">Log your first game above and your dashboard shows up here.</p></div>
+    <div id="sBody" hidden>
+      <div class="panel">
+        <h2>Your numbers</h2>
+        <div class="tiles">
+          <div class="tile"><span class="muted">Games</span><big id="tGames">0</big></div>
+          <div class="tile"><span class="muted">Winrate</span><big id="tWr">0%</big></div>
+          <div class="tile"><span class="muted">CS per min</span><big id="tCs">0</big></div>
+          <div class="tile"><span class="muted">Deaths per game</span><big id="tDeaths">0</big></div>
+          <div class="tile"><span class="muted">Vision per min</span><big id="tVis">0</big></div>
+        </div>
+        <h3 class="sec">Weak spots</h3><ul class="tips" id="weak"></ul>
+        <h3 class="sec">Your one goal for next game</h3><p id="goal" class="muted"></p>
+        <h3 class="sec">Tilt check</h3><p id="tilt" class="muted"></p>
+      </div>
+      <div class="panel"><h2>Winrate by champion</h2><div id="chart"></div></div>
+      <div class="panel"><h2>Recent games</h2><div id="recent"></div></div>
+    </div>
+    <div class="panel">
+      <h2>Backup</h2>
+      <p class="muted">Your games live on this device. Copy a backup to move them to another device.</p>
+      <textarea id="bk" rows="3" placeholder="Backup text goes here"></textarea>
+      <div class="links"><button class="ghost" id="bkCopy" type="button" style="flex:1">Make backup</button><button class="ghost" id="bkRestore" type="button" style="flex:1">Restore</button></div>
+      <p class="muted" id="bkMsg" style="margin:8px 0 0"></p>
+    </div>
+  </section>
+    <section class="view" id="journal">
+    <div class="panel">
+      <h2>Post-game journal</h2>
+      <p class="muted">One or two lines after each game. Next time you pick the same matchup, your notes show up in Matchup.</p>
+      <div class="form">
+        <input id="jChamp" list="champList" placeholder="Your champion" autocomplete="off">
+        <input id="jVs" list="champList" placeholder="Lane opponent" autocomplete="off">
+        <select id="jResult"><option value="win">Win</option><option value="loss">Loss</option></select>
+        <textarea id="jText" rows="3" placeholder="What happened? What will you do differently?"></textarea>
+      </div>
+      <button class="cta" id="jAdd" type="button">Save note</button>
+      <p class="muted" id="jMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="panel">
+      <h2>Your notes</h2>
+      <input id="jFind" placeholder="Search by champion" autocomplete="off">
+      <div id="jList"></div>
+    </div>
+  </section>
+
+  <section class="view" id="heatmap"><div class="panel"><h2>Death heatmap<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">See where on the map you die most. It is drawn from your match timelines. Unlocks once your Riot key is approved.</p></div></section>
+  <section class="view" id="climb"><div class="panel"><h2>Climb tracker<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">Your rank saved daily and charted over weeks, so you can see the climb. Unlocks with the Riot key.</p></div></section>
+  <section class="view" id="early"><div class="panel"><h2>First 10 minutes<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">Your gold and CS at 10 and 15 minutes compared with your usual. Unlocks with the Riot key.</p></div></section>
+  <p class="muted" id="status" style="text-align:center">Loading champions...</p>
+</main>
+
+<div id="picker"><div class="sheet">
+  <input id="q" type="search" placeholder="Search champion" autocomplete="off">
+  <div id="grid"></div>
+</div></div>
+
+<script>
+var $ = function (s) { return document.querySelector(s); };
+var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+var ver = "", champs = [], slots = [null, null, null, null, null, null], active = 0;
+var labels = ["You", "Enemy 1", "Enemy 2", "Enemy 3", "Enemy 4", "Enemy 5"];
+
+// Main tabs
+$("#tabs").onclick = function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  $$("#tabs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+  $$(".view").forEach(function (v) { v.classList.toggle("on", v.id === b.dataset.view); });
+  if (b.dataset.view === "stats") {
+    $$(".bar i").forEach(function (i) { i.style.width = "0"; setTimeout(function () { i.style.width = i.dataset.w + "%"; }, 50); });
+  }
+};
+
+// Result sub-tabs
+$("#subs").onclick = function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  $$("#subs button").forEach(function (x) { x.classList.toggle("on", x === b); });
+  $$(".sub").forEach(function (s) { s.classList.toggle("on", s.id === "sub-" + b.dataset.sub); });
+};
+
+function icon(c) { return "https://ddragon.leagueoflegends.com/cdn/" + ver + "/img/champion/" + c.image.full; }
+
+function renderSlots() {
+  $("#slots").innerHTML = slots.map(function (c, i) {
+    var inner = c
+      ? '<img src="' + icon(c) + '" alt=""><span>' + c.name + '</span><small>' + labels[i] + '</small>'
+      : '<b>+</b><span>' + labels[i] + '</span>';
+    return '<button class="slot' + (i === 0 ? " me" : "") + '" data-i="' + i + '">' + inner + '</button>';
+  }).join("");
+  $("#go").disabled = !(slots[0] && slots.slice(1).some(Boolean));
+}
+$("#slots").onclick = function (e) {
+  var b = e.target.closest(".slot"); if (!b) return;
+  if (!champs.length) { $("#status").textContent = "Champions are still loading..."; return; }
+  active = +b.dataset.i; openPicker();
+};
+
+function renderGrid(f) {
+  f = (f || "").toLowerCase();
+  $("#grid").innerHTML = champs.filter(function (c) { return c.name.toLowerCase().indexOf(f) > -1; })
+    .map(function (c) { return '<button data-id="' + c.id + '"><img src="' + icon(c) + '" alt="" loading="lazy">' + c.name + '</button>'; }).join("");
+}
+function openPicker() { $("#picker").classList.add("on"); $("#q").value = ""; renderGrid(""); $("#q").focus(); }
+function closePicker() { $("#picker").classList.remove("on"); }
+$("#q").oninput = function () { renderGrid(this.value); };
+$("#picker").onclick = function (e) {
+  if (e.target === this) return closePicker();
+  var b = e.target.closest("#grid button"); if (!b) return;
+  slots[active] = champs.filter(function (c) { return c.id === b.dataset.id; })[0];
+  closePicker(); renderSlots(); updateBuilds();
+};
+
+var items = [];
+var HEALERS = ["Aatrox","Soraka","Warwick","Vladimir","DrMundo","Sylas","Briar","Swain","Yuumi","Fiora"];
+function findItem(name) {
+  return items.filter(function (x) { return x.name === name && x.maps && x.maps["11"] && x.gold && x.gold.purchasable; })[0] || null;
+}
+// Rule-based item advice from the enemy team. Item names must match Riot's names exactly.
+function recommend(en, me, ad) {
+  var r = [], ap = 100 - ad, meAP = me.info.magic > me.info.attack;
+  var tanks = en.filter(function (c) { return c.tags.indexOf("Tank") > -1; }).length;
+  var assassins = en.filter(function (c) { return c.tags.indexOf("Assassin") > -1; }).length;
+  var heal = en.filter(function (c) { return HEALERS.indexOf(c.id) > -1; }).map(function (c) { return c.name; });
+  if (ad >= 60) {
+    r.push(["Plated Steelcaps", "Their damage is " + ad + "% AD. Steelcaps cut damage from basic attacks."]);
+    r.push(["Frozen Heart", "Armor, and it slows enemy attack speed up close."]);
+  } else if (ad <= 40) {
+    r.push(["Mercury's Treads", "Their damage is " + ap + "% AP. Treads give magic resist and cut crowd control."]);
+    r.push(["Force of Nature", "Stacks magic resist against their spells."]);
+  } else {
+    r.push(["Mercury's Treads", "Mixed damage (" + ad + "% AD / " + ap + "% AP). Treads are the safe pick for magic resist and less crowd control."]);
+  }
+  if (heal.length) r.push([meAP ? "Morellonomicon" : "Executioner's Calling", heal.join(", ") + (heal.length > 1 ? " heal" : " heals") + " a lot. Anti-heal cuts it."]);
+  if (assassins >= 2) r.push([meAP ? "Zhonya's Hourglass" : "Guardian Angel", assassins + " assassins can jump you. A defensive item gives you a second chance."]);
+  if (tanks >= 2) r.push([meAP ? "Void Staff" : "Lord Dominik's Regards", tanks + " tanky enemies. Penetration lets you hurt them through armor or resist."]);
+  return r;
+}
+function renderRecs(list) {
+  $("#recs").innerHTML = list.map(function (x) {
+    var it = findItem(x[0]);
+    if (!it) console.warn("Item not found in Data Dragon (renamed?):", x[0]);
+    var pic = it ? '<img src="https://ddragon.leagueoflegends.com/cdn/' + ver + '/img/item/' + it.id + '.png" alt="">' : '<div class="ph">?</div>';
+    return '<div class="rec">' + pic + '<div><b>' + x[0] + '</b><p>' + x[1] + '</p></div></div>';
+  }).join("");
+}
+
+function slug(c) { return c.name.toLowerCase().replace(/[^a-z]/g, ""); }
+function updateBuilds() {
+  var me = slots[0];
+  if (!me) return;
+  $("#buildMsg").textContent = "Current meta and pro builds for " + me.name + ":";
+  $("#buildLinks").innerHTML =
+    '<a href="https://u.gg/lol/champions/' + slug(me) + '/build" target="_blank" rel="noopener">u.gg</a>' +
+    '<a href="https://lolalytics.com/lol/' + slug(me) + '/build/" target="_blank" rel="noopener">Lolalytics</a>';
+}
+
+$("#go").onclick = function () {
+  var en = slots.slice(1).filter(Boolean), ad = 0, ap = 0;
+  en.forEach(function (c) { ad += c.info.attack; ap += c.info.magic; });
+  var pct = Math.round(ad / ((ad + ap) || 1) * 100);
+  $("#mixBar").style.width = pct + "%";
+  $("#adTxt").textContent = "AD " + pct + "%";
+  $("#apTxt").textContent = "AP " + (100 - pct) + "%";
+  renderRecs(recommend(en, slots[0], pct));
+  renderChampTabs(slots);
+  if (window.renderPastNotes) renderPastNotes(slots);
+  $("#result").hidden = false;
+  $("#result").scrollIntoView({ behavior: "smooth" });
+};
+
+(async function load() {
+  renderSlots();
+  try {
+    var v = await (await fetch("https://ddragon.leagueoflegends.com/api/versions.json")).json();
+    ver = v[0];
+    var d = await (await fetch("https://ddragon.leagueoflegends.com/cdn/" + ver + "/data/en_US/champion.json")).json();
+    champs = Object.keys(d.data).map(function (k) { return d.data[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    try {
+      var di = await (await fetch("https://ddragon.leagueoflegends.com/cdn/" + ver + "/data/en_US/item.json")).json();
+      items = Object.keys(di.data).map(function (k) { var o = di.data[k]; o.id = k; return o; });
+    } catch (e2) { console.error("Item data failed", e2); }
+    $("#status").textContent = "Patch " + ver + " | " + champs.length + " champions loaded";
+  } catch (err) {
+    console.error("Data Dragon failed to load", err);
+    $("#status").textContent = "Couldn't load champions. Check your connection and reload.";
+  }
+})();
+</script>
+<script src="champ.js"></script>
+<script src="stats.js"></script>
+<script src="journal.js"></script>
+</body>
+</html>
