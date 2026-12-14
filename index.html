@@ -23,16 +23,18 @@ DATA: champions + icons from Riot Data Dragon (free, no key). No free official s
 PROGRESS:
  - 2026-12-13: repo + Pages live. Plan agreed. New neon look with 3 views: Matchup (champ picker + rough AD/AP mix),
    Builds (links to u.gg/Lolalytics), My stats (SAMPLE data only).
+ - 2026-12-13: K/DA wallpaper (assets/kda.jpg, his own pic, personal use). Real item rules: enemy AD/AP mix, healers,
+   assassins, tanks -> boots, armor/MR, anti-heal, penetration. Item names looked up in Data Dragon item.json.
 NEXT: ask which champs/role he plays; real item rules from enemy damage mix; hand-written runes/skills file;
  then Riot personal key + Worker for the stats dashboard.
 -->
 <style>
-:root{--bg1:#1a0733;--bg2:#2b0a4d;--bg3:#4a0f58;--glow:rgba(255,62,165,.35);--panel:rgba(32,10,58,.62);--line:rgba(255,92,190,.4);--ink:#fdeeff;--muted:#c7a6e8;--pink:#ff3ea5;--violet:#9b5cff;--orange:#ff9a4d}
-[data-theme="light"]{--bg1:#fff1f8;--bg2:#ffd9ee;--bg3:#e8d4ff;--glow:rgba(255,62,165,.25);--panel:rgba(255,255,255,.75);--line:rgba(214,40,140,.35);--ink:#2a0d44;--muted:#6b4a8a;--pink:#e0187e;--violet:#6d2fd1;--orange:#e8742a}
+:root{--bg1:#1a0733;--bg2:#2b0a4d;--bg3:#4a0f58;--glow:rgba(255,62,165,.35);--panel:rgba(32,10,58,.62);--line:rgba(255,92,190,.4);--ink:#fdeeff;--muted:#c7a6e8;--pink:#ff3ea5;--violet:#9b5cff;--orange:#ff9a4d;--veil:rgba(26,7,51,.68)}
+[data-theme="light"]{--bg1:#fff1f8;--bg2:#ffd9ee;--bg3:#e8d4ff;--glow:rgba(255,62,165,.25);--panel:rgba(255,255,255,.75);--line:rgba(214,40,140,.35);--ink:#2a0d44;--muted:#6b4a8a;--pink:#e0187e;--violet:#6d2fd1;--orange:#e8742a;--veil:rgba(255,241,248,.78)}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{min-height:100vh;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45;
- background:radial-gradient(70% 45% at 50% 0%,var(--glow),transparent 70%),linear-gradient(180deg,var(--bg1),var(--bg2) 55%,var(--bg3));background-attachment:fixed}
+ background:radial-gradient(70% 45% at 50% 0%,var(--glow),transparent 70%),linear-gradient(var(--veil),var(--veil)),url(assets/kda.jpg) center top/cover no-repeat,linear-gradient(180deg,var(--bg1),var(--bg2) 55%,var(--bg3));background-attachment:fixed}
 .sun{position:fixed;left:50%;bottom:-170px;width:460px;height:460px;margin-left:-230px;border-radius:50%;z-index:-1;opacity:.55;
  background:linear-gradient(180deg,var(--orange),var(--pink) 55%,var(--violet));
  -webkit-mask-image:repeating-linear-gradient(180deg,#000 0 16px,transparent 16px 22px);mask-image:repeating-linear-gradient(180deg,#000 0 16px,transparent 16px 22px)}
@@ -83,6 +85,7 @@ h2{margin:0 0 4px;font-size:1.25rem}
 #grid button{background:none;border:0;padding:4px;font-size:.62rem;color:var(--muted)}
 #grid img{width:100%;border-radius:10px;border:2px solid transparent}
 #grid button:hover img{border-color:var(--pink)}
+.rec{display:flex;gap:12px;align-items:center;padding:10px;margin-top:10px;border-radius:14px;background:rgba(0,0,0,.2);border:1px solid var(--line)}.rec img,.rec .ph{width:48px;height:48px;border-radius:10px;border:2px solid var(--pink);flex:none}.rec .ph{display:grid;place-items:center;font-weight:900;color:var(--pink)}.rec p{margin:2px 0 0;font-size:.85rem;color:var(--muted)}.sec{margin:16px 0 0;font-size:1rem}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -117,7 +120,9 @@ h2{margin:0 0 4px;font-size:1.25rem}
         <h2>Enemy damage mix</h2>
         <div class="mix"><i id="mixBar" style="width:50%"></i></div>
         <div class="row"><span id="adTxt">AD</span><span id="apTxt">AP</span></div>
-        <p class="muted" style="margin-top:12px">A rough guess from champion ratings. Real item suggestions with reasons come next.</p>
+        <p class="muted" style="margin-top:12px">Rough guess from champion ratings.</p>
+        <h3 class="sec">Adapt your build</h3>
+        <div id="recs"></div>
       </div>
       <div class="sub" id="sub-runes"><p class="muted">Runes for your champ: coming soon.</p></div>
       <div class="sub" id="sub-skills"><p class="muted">Skill order: coming soon.</p></div>
@@ -221,6 +226,40 @@ $("#picker").onclick = function (e) {
   closePicker(); renderSlots(); updateBuilds();
 };
 
+var items = [];
+var HEALERS = ["Aatrox","Soraka","Warwick","Vladimir","DrMundo","Sylas","Briar","Swain","Yuumi","Fiora"];
+function findItem(name) {
+  return items.filter(function (x) { return x.name === name && x.maps && x.maps["11"] && x.gold && x.gold.purchasable; })[0] || null;
+}
+// Rule-based item advice from the enemy team. Item names must match Riot's names exactly.
+function recommend(en, me, ad) {
+  var r = [], ap = 100 - ad, meAP = me.info.magic > me.info.attack;
+  var tanks = en.filter(function (c) { return c.tags.indexOf("Tank") > -1; }).length;
+  var assassins = en.filter(function (c) { return c.tags.indexOf("Assassin") > -1; }).length;
+  var heal = en.filter(function (c) { return HEALERS.indexOf(c.id) > -1; }).map(function (c) { return c.name; });
+  if (ad >= 60) {
+    r.push(["Plated Steelcaps", "Their damage is " + ad + "% AD. Steelcaps cut damage from basic attacks."]);
+    r.push(["Frozen Heart", "Armor, and it slows enemy attack speed up close."]);
+  } else if (ad <= 40) {
+    r.push(["Mercury's Treads", "Their damage is " + ap + "% AP. Treads give magic resist and cut crowd control."]);
+    r.push(["Force of Nature", "Stacks magic resist against their spells."]);
+  } else {
+    r.push(["Mercury's Treads", "Mixed damage (" + ad + "% AD / " + ap + "% AP). Treads are the safe pick for magic resist and less crowd control."]);
+  }
+  if (heal.length) r.push([meAP ? "Morellonomicon" : "Executioner's Calling", heal.join(", ") + (heal.length > 1 ? " heal" : " heals") + " a lot. Anti-heal cuts it."]);
+  if (assassins >= 2) r.push([meAP ? "Zhonya's Hourglass" : "Guardian Angel", assassins + " assassins can jump you. A defensive item gives you a second chance."]);
+  if (tanks >= 2) r.push([meAP ? "Void Staff" : "Lord Dominik's Regards", tanks + " tanky enemies. Penetration lets you hurt them through armor or resist."]);
+  return r;
+}
+function renderRecs(list) {
+  $("#recs").innerHTML = list.map(function (x) {
+    var it = findItem(x[0]);
+    if (!it) console.warn("Item not found in Data Dragon (renamed?):", x[0]);
+    var pic = it ? '<img src="https://ddragon.leagueoflegends.com/cdn/' + ver + '/img/item/' + it.id + '.png" alt="">' : '<div class="ph">?</div>';
+    return '<div class="rec">' + pic + '<div><b>' + x[0] + '</b><p>' + x[1] + '</p></div></div>';
+  }).join("");
+}
+
 function slug(c) { return c.name.toLowerCase().replace(/[^a-z]/g, ""); }
 function updateBuilds() {
   var me = slots[0];
@@ -238,6 +277,7 @@ $("#go").onclick = function () {
   $("#mixBar").style.width = pct + "%";
   $("#adTxt").textContent = "AD " + pct + "%";
   $("#apTxt").textContent = "AP " + (100 - pct) + "%";
+  renderRecs(recommend(en, slots[0], pct));
   $("#result").hidden = false;
   $("#result").scrollIntoView({ behavior: "smooth" });
 };
@@ -249,6 +289,10 @@ $("#go").onclick = function () {
     ver = v[0];
     var d = await (await fetch("https://ddragon.leagueoflegends.com/cdn/" + ver + "/data/en_US/champion.json")).json();
     champs = Object.keys(d.data).map(function (k) { return d.data[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    try {
+      var di = await (await fetch("https://ddragon.leagueoflegends.com/cdn/" + ver + "/data/en_US/item.json")).json();
+      items = Object.keys(di.data).map(function (k) { var o = di.data[k]; o.id = k; return o; });
+    } catch (e2) { console.error("Item data failed", e2); }
     $("#status").textContent = "Patch " + ver + " | " + champs.length + " champions loaded";
   } catch (err) {
     console.error("Data Dragon failed to load", err);
