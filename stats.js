@@ -62,6 +62,29 @@ function renderStats() {
   if (vpm < 0.8) w.push("Vision score per minute is " + vpm.toFixed(2) + ". Buy a control ward every back and place trinket wards.");
   $("#weak").innerHTML = w.length ? w.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") : "<li>No obvious weak spot yet. Keep logging games.</li>";
 
+  // One goal: the stat furthest below a simple benchmark
+  var cands = [
+    { score: csm / 6, text: "Hit 6 CS per minute. Check yourself at 10 minutes: aim for 60 CS." },
+    { score: 6 / Math.max(dth, 0.1), text: "Die 4 times or fewer. When you are not winning your lane, farm safely and wait for your jungler." },
+    { score: vpm / 0.8, text: "Buy a control ward every time you go back to base and use your trinket." }
+  ].sort(function (a, b) { return a.score - b.score; });
+  $("#goal").textContent = cands[0].score >= 1 ? "Your basics look solid. Pick one: raise CS per minute by 0.5." : cands[0].text;
+
+  // Tilt check: winrate right after a loss or two losses in a row
+  var seq = games.slice().sort(function (a, b) { return a.t - b.t; }), a1 = [], a2 = [];
+  for (var i = 1; i < seq.length; i++) {
+    if (!seq[i - 1].win) a1.push(seq[i].win ? 1 : 0);
+    if (i > 1 && !seq[i - 1].win && !seq[i - 2].win) a2.push(seq[i].win ? 1 : 0);
+  }
+  var overall = Math.round(wins / n * 100), pct1 = function (a) { return Math.round(avg(a) * 100); };
+  var tilt = "Not enough games yet. Log at least 10 to see this.";
+  if (n >= 10 && a1.length >= 3) {
+    tilt = "After 1 loss you win " + pct1(a1) + "% (" + a1.length + " games), compared with " + overall + "% overall.";
+    if (a2.length >= 3) tilt += " After 2 losses in a row: " + pct1(a2) + "% (" + a2.length + " games).";
+    if (a2.length >= 3 && pct1(a2) <= overall - 10) tilt += " Your winrate drops. Stop after 2 losses and take a break.";
+  }
+  $("#tilt").textContent = tilt;
+
   var by = {};
   games.forEach(function (g) { var b = by[g.champ] = by[g.champ] || { w: 0, n: 0 }; b.n++; if (g.win) b.w++; });
   var rows = Object.keys(by).map(function (k) { return { name: k, n: by[k].n, wr: by[k].w / by[k].n * 100 }; })
