@@ -23,6 +23,8 @@ DATA: champions + icons from Riot Data Dragon (free, no key). No free official s
 PROGRESS:
  - 2026-12-13: repo + Pages live. Plan agreed. New neon look with 3 views: Matchup (champ picker + rough AD/AP mix),
    Builds (links to u.gg/Lolalytics), My stats (SAMPLE data only).
+ - 2026-12-13: FILES: index.html (page + matchup logic), champ.js (abilities, tips vs enemies, your notes), stats.js
+   (manual game log + dashboard, saved in localStorage; Riot API can auto-fill later), assets/kda.jpg (wallpaper).
  - 2026-12-13: K/DA wallpaper (assets/kda.jpg, his own pic, personal use). Real item rules: enemy AD/AP mix, healers,
    assassins, tanks -> boots, armor/MR, anti-heal, penetration. Item names looked up in Data Dragon item.json.
 NEXT: ask which champs/role he plays; real item rules from enemy damage mix; hand-written runes/skills file;
@@ -86,6 +88,7 @@ h2{margin:0 0 4px;font-size:1.25rem}
 #grid img{width:100%;border-radius:10px;border:2px solid transparent}
 #grid button:hover img{border-color:var(--pink)}
 .rec{display:flex;gap:12px;align-items:center;padding:10px;margin-top:10px;border-radius:14px;background:rgba(0,0,0,.2);border:1px solid var(--line)}.rec img,.rec .ph{width:48px;height:48px;border-radius:10px;border:2px solid var(--pink);flex:none}.rec .ph{display:grid;place-items:center;font-weight:900;color:var(--pink)}.rec p{margin:2px 0 0;font-size:.85rem;color:var(--muted)}.sec{margin:16px 0 0;font-size:1rem}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form input:first-child{grid-column:1/-1}input,select,textarea{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--ink);font:inherit}textarea{resize:vertical}.tips{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:.92rem}.tips li{margin:4px 0}.tile big{margin-top:2px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -105,14 +108,14 @@ h2{margin:0 0 4px;font-size:1.25rem}
   <section class="view on" id="matchup">
     <div class="panel">
       <h2>Champ select</h2>
-      <p class="muted">Tap a slot, then pick a champion.</p>
+      <p class="muted">Tap a slot, then pick a champion. Enemy 1 is your lane opponent.</p>
       <div id="slots"></div>
       <button class="cta" id="go" disabled>Show my matchup</button>
     </div>
     <div class="panel" id="result" hidden>
       <div class="subs" id="subs">
         <button class="on" data-sub="items">Items</button>
-        <button data-sub="runes">Runes</button>
+        <button data-sub="runes">Runes &amp; notes</button>
         <button data-sub="skills">Skill order</button>
         <button data-sub="lane">Lane tips</button>
       </div>
@@ -124,9 +127,9 @@ h2{margin:0 0 4px;font-size:1.25rem}
         <h3 class="sec">Adapt your build</h3>
         <div id="recs"></div>
       </div>
-      <div class="sub" id="sub-runes"><p class="muted">Runes for your champ: coming soon.</p></div>
-      <div class="sub" id="sub-skills"><p class="muted">Skill order: coming soon.</p></div>
-      <div class="sub" id="sub-lane"><p class="muted">Lane matchup tips: coming soon.</p></div>
+      <div class="sub" id="sub-runes"><h2 id="noteTitle">Your notes</h2><p class="muted">Write your runes, skill order and reminders. Saved on this device.</p><textarea id="noteBox" rows="7" placeholder="Example: Electrocute, max Q then W, buy Zhonya vs assassins"></textarea></div>
+      <div class="sub" id="sub-skills"><div id="skillsBox"></div></div>
+      <div class="sub" id="sub-lane"><div id="laneBox"></div></div>
     </div>
   </section>
 
@@ -140,14 +143,41 @@ h2{margin:0 0 4px;font-size:1.25rem}
 
   <section class="view" id="stats">
     <div class="panel">
-      <h2>My stats<span class="badge">sample data</span></h2>
-      <p class="muted">This is how it will look. Your real matches come later.</p>
-      <div class="tiles">
-        <div class="tile"><span class="muted">Winrate</span><big>52%</big><div class="bar"><i data-w="52"></i></div></div>
-        <div class="tile"><span class="muted">CS per min</span><big>5.8</big><div class="bar"><i data-w="58"></i></div></div>
-        <div class="tile"><span class="muted">Deaths per game</span><big>6.1</big><div class="bar"><i data-w="61"></i></div></div>
-        <div class="tile"><span class="muted">Vision score</span><big>21</big><div class="bar"><i data-w="42"></i></div></div>
+      <h2>Log a game</h2>
+      <p class="muted">Takes 20 seconds after a match. Your numbers update below.</p>
+      <div class="form">
+        <input id="gChamp" list="champList" placeholder="Champion" autocomplete="off"><datalist id="champList"></datalist>
+        <select id="gResult"><option value="win">Win</option><option value="loss">Loss</option></select>
+        <input id="gCs" type="number" min="0" inputmode="numeric" placeholder="CS">
+        <input id="gMin" type="number" min="1" inputmode="numeric" placeholder="Minutes">
+        <input id="gDeaths" type="number" min="0" inputmode="numeric" placeholder="Deaths">
+        <input id="gVision" type="number" min="0" inputmode="numeric" placeholder="Vision score">
       </div>
+      <button class="cta" id="gAdd" type="button">Save game</button>
+      <p class="muted" id="gMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="panel" id="sEmpty"><h2>No games yet</h2><p class="muted">Log your first game above and your dashboard shows up here.</p></div>
+    <div id="sBody" hidden>
+      <div class="panel">
+        <h2>Your numbers</h2>
+        <div class="tiles">
+          <div class="tile"><span class="muted">Games</span><big id="tGames">0</big></div>
+          <div class="tile"><span class="muted">Winrate</span><big id="tWr">0%</big></div>
+          <div class="tile"><span class="muted">CS per min</span><big id="tCs">0</big></div>
+          <div class="tile"><span class="muted">Deaths per game</span><big id="tDeaths">0</big></div>
+          <div class="tile"><span class="muted">Vision per min</span><big id="tVis">0</big></div>
+        </div>
+        <h3 class="sec">Weak spots</h3><ul class="tips" id="weak"></ul>
+      </div>
+      <div class="panel"><h2>Winrate by champion</h2><div id="chart"></div></div>
+      <div class="panel"><h2>Recent games</h2><div id="recent"></div></div>
+    </div>
+    <div class="panel">
+      <h2>Backup</h2>
+      <p class="muted">Your games live on this device. Copy a backup to move them to another device.</p>
+      <textarea id="bk" rows="3" placeholder="Backup text goes here"></textarea>
+      <div class="links"><button class="ghost" id="bkCopy" type="button" style="flex:1">Make backup</button><button class="ghost" id="bkRestore" type="button" style="flex:1">Restore</button></div>
+      <p class="muted" id="bkMsg" style="margin:8px 0 0"></p>
     </div>
   </section>
   <p class="muted" id="status" style="text-align:center">Loading champions...</p>
@@ -278,6 +308,7 @@ $("#go").onclick = function () {
   $("#adTxt").textContent = "AD " + pct + "%";
   $("#apTxt").textContent = "AP " + (100 - pct) + "%";
   renderRecs(recommend(en, slots[0], pct));
+  renderChampTabs(slots);
   $("#result").hidden = false;
   $("#result").scrollIntoView({ behavior: "smooth" });
 };
@@ -300,5 +331,7 @@ $("#go").onclick = function () {
   }
 })();
 </script>
+<script src="champ.js"></script>
+<script src="stats.js"></script>
 </body>
 </html>
