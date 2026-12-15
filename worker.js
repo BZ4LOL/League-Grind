@@ -40,6 +40,10 @@ export default {
         const info = m.info;
         const me = info.participants.find((p) => p.puuid === acct.puuid);
         if (!me || info.gameDuration < 300 || me.gameEndedInEarlySurrender) return; // skip remakes
+        const team = info.participants.filter((p) => p.teamId === me.teamId);
+        const teamKills = team.reduce((s, p) => s + p.kills, 0) || 1;
+        const teamDmg = team.reduce((s, p) => s + p.totalDamageDealtToChampions, 0) || 1;
+        const cs = (p) => p.totalMinionsKilled + p.neutralMinionsKilled;
         const foe = info.participants.find((p) => p.teamId !== me.teamId && p.teamPosition && p.teamPosition === me.teamPosition);
         games.push({
           id: ids[i],
@@ -50,6 +54,14 @@ export default {
           min: Math.round(info.gameDuration / 6) / 10,
           deaths: me.deaths,
           vision: me.visionScore,
+          k: me.kills,
+          a: me.assists,
+          kp: Math.round(100 * (me.kills + me.assists) / teamKills),
+          dmgShare: Math.round(100 * me.totalDamageDealtToChampions / teamDmg),
+          csDiff: foe ? cs(me) - cs(foe) : null,
+          dead: me.totalTimeSpentDead,
+          role: me.teamPosition,
+          fb: !!me.firstBloodKill,
           t: info.gameEndTimestamp || (info.gameCreation + info.gameDuration * 1000)
         });
       });

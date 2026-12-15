@@ -36,10 +36,10 @@ async function importGames() {
     var r = await fetch(WORKER_URL + "?count=15");
     var d = await r.json();
     if (!r.ok || d.error) throw new Error(d.error || "Request failed (" + r.status + ")");
-    var have = {}; games.forEach(function (g) { if (g.id) have[g.id] = 1; });
+    var have = {}; games.forEach(function (g) { if (g.id) have[g.id] = g; });
     var added = 0;
     d.games.forEach(function (g) {
-      if (have[g.id]) return;
+      if (have[g.id]) { for (var key in g) { if (have[g.id][key] == null) have[g.id][key] = g[key]; } return; } // fill in new stats on old games
       g.champ = dispName(g.champ); g.vs = g.vs ? dispName(g.vs) : "";
       games.push(g); added++;
     });
@@ -118,12 +118,15 @@ function renderStats() {
 
   $("#recent").innerHTML = games.slice(-10).reverse().map(function (g) {
     return '<div class="rec"><div><b>' + esc(g.champ) + " " + (g.win ? "(win)" : "(loss)") + "</b><p>" +
-      g.cs + " CS in " + g.min + " min, " + g.deaths + " deaths, vision " + g.vision +
-      '</p></div><button class="ghost" data-t="' + g.t + '" style="margin-left:auto">Delete</button></div>';
+      g.cs + " CS in " + g.min + " min, " + (g.k != null ? g.k + "/" + g.deaths + "/" + g.a : g.deaths + " deaths") + ", vision " + g.vision +
+      '</p></div><div style="margin-left:auto;display:flex;gap:6px"><button class="ghost" data-r="' + g.t + '">Review</button><button class="ghost" data-t="' + g.t + '">Delete</button></div></div>';
   }).join("");
 }
 
-$("#recent").onclick = function (e) { var b = e.target.closest("button"); if (b) removeGame(+b.dataset.t); };
+$("#recent").onclick = function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.r) showReview(+b.dataset.r); else removeGame(+b.dataset.t);
+};
 $("#gAdd").onclick = addGame;
 $("#impBtn").onclick = importGames;
 $("#gChamp").onfocus = fillChampList;

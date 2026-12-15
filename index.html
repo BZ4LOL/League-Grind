@@ -29,12 +29,14 @@ PROGRESS:
    (manual game log + dashboard, saved in localStorage; Riot API can auto-fill later), Assets/kda.jpg (wallpaper).
  - 2026-12-13: stats.js also gives ONE goal for the next game (worst stat) and a tilt check (winrate after losses).
    NOTE: the repo folder is named Assets (capital A). GitHub Pages is case-sensitive.
- - 2026-12-13: REDESIGN: style.css (all colors/fonts live there). Tabs: Matchup, Builds, Stats, Journal (journal.js, works now)
+ - 2026-12-13: REDESIGN: style.css (all colors/fonts live there). Tabs: Matchup, Builds, Stats (Journal was removed)
    + Heatmap, Climb, Early game (placeholders, need Riot key).
  - 2026-12-13: pink text palette; phone layout (bottom menu, big tap targets). Riot ID AnuelAA#ROA (NA assumed).
    NEXT: Cloudflare Worker + auto-import of matches into Stats. NEVER put the Riot key in this repo.
  - 2026-12-13: worker.js (Cloudflare Worker, secret RIOT_KEY) + Import button in Stats. Set WORKER_URL in stats.js.
  - 2026-12-13: Apple-style redesign, light mode removed. WORKER_URL set in stats.js. Worker secret name: RIOT_KEY.
+ - 2026-12-13: review.js = post-game review (100+ written lines in LINES, picked by what happened; free, not AI).
+   Tap Review on a game in Stats > Recent games. worker.js now also sends kills, assists, kill participation, damage share, lane CS diff.
  - 2026-12-13: K/DA wallpaper (Assets/kda.jpg, his own pic, personal use). Real item rules: enemy AD/AP mix, healers,
    assassins, tanks -> boots, armor/MR, anti-heal, penetration. Item names looked up in Data Dragon item.json.
 NEXT: ask which champs/role he plays; real item rules from enemy damage mix; hand-written runes/skills file;
@@ -51,7 +53,6 @@ NEXT: ask which champs/role he plays; real item rules from enemy damage mix; han
   <button class="on" data-view="matchup">Matchup</button>
   <button data-view="builds">Builds</button>
   <button data-view="stats">Stats</button>
-  <button data-view="journal">Journal</button>
   <button class="soon" data-view="heatmap">Heatmap</button>
   <button class="soon" data-view="climb">Climb</button>
   <button class="soon" data-view="early">Early game</button>
@@ -80,8 +81,7 @@ NEXT: ask which champs/role he plays; real item rules from enemy damage mix; han
         <h3 class="sec">Adapt your build</h3>
         <div id="recs"></div>
       </div>
-      <div class="sub" id="sub-runes"><h2 id="noteTitle">Your notes</h2><p class="muted">Write your runes, skill order and reminders. Saved on this device.</p><textarea id="noteBox" rows="7" placeholder="Example: Electrocute, max Q then W, buy Zhonya vs assassins"></textarea>
-        <h3 class="sec">Your past notes on this matchup</h3><div id="pastNotes"></div></div>
+      <div class="sub" id="sub-runes"><h2 id="noteTitle">Your notes</h2><p class="muted">Write your runes, skill order and reminders. Saved on this device.</p><textarea id="noteBox" rows="7" placeholder="Example: Electrocute, max Q then W, buy Zhonya vs assassins"></textarea></div>
       <div class="sub" id="sub-skills"><div id="skillsBox"></div></div>
       <div class="sub" id="sub-lane"><div id="laneBox"></div></div>
     </div>
@@ -118,6 +118,11 @@ NEXT: ask which champs/role he plays; real item rules from enemy damage mix; han
     </div>
     <div class="panel" id="sEmpty"><h2>No games yet</h2><p class="muted">Log your first game above and your dashboard shows up here.</p></div>
     <div id="sBody" hidden>
+      <div class="panel" id="reviewPanel" hidden>
+        <h2>Game review</h2>
+        <div id="reviewBody"></div>
+        <div class="links" style="margin-top:14px"><button id="rvAgain" type="button">Another take</button></div>
+      </div>
       <div class="panel">
         <h2>Your numbers</h2>
         <div class="tiles">
@@ -142,26 +147,7 @@ NEXT: ask which champs/role he plays; real item rules from enemy damage mix; han
       <p class="muted" id="bkMsg" style="margin:8px 0 0"></p>
     </div>
   </section>
-    <section class="view" id="journal">
-    <div class="panel">
-      <h2>Post-game journal</h2>
-      <p class="muted">One or two lines after each game. Next time you pick the same matchup, your notes show up in Matchup.</p>
-      <div class="form">
-        <input id="jChamp" list="champList" placeholder="Your champion" autocomplete="off">
-        <input id="jVs" list="champList" placeholder="Lane opponent" autocomplete="off">
-        <select id="jResult"><option value="win">Win</option><option value="loss">Loss</option></select>
-        <textarea id="jText" rows="3" placeholder="What happened? What will you do differently?"></textarea>
-      </div>
-      <button class="cta" id="jAdd" type="button">Save note</button>
-      <p class="muted" id="jMsg" style="margin:8px 0 0"></p>
-    </div>
-    <div class="panel">
-      <h2>Your notes</h2>
-      <input id="jFind" placeholder="Search by champion" autocomplete="off">
-      <div id="jList"></div>
-    </div>
-  </section>
-
+    
   <section class="view" id="heatmap"><div class="panel"><h2>Death heatmap<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">See where on the map you die most. It is drawn from your match timelines. Unlocks once your Riot key is approved.</p></div></section>
   <section class="view" id="climb"><div class="panel"><h2>Climb tracker<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">Your rank saved daily and charted over weeks, so you can see the climb. Unlocks with the Riot key.</p></div></section>
   <section class="view" id="early"><div class="panel"><h2>First 10 minutes<span class="badge">needs Riot key</span></h2><p class="muted" style="margin:0">Your gold and CS at 10 and 15 minutes compared with your usual. Unlocks with the Riot key.</p></div></section>
@@ -281,7 +267,6 @@ $("#go").onclick = function () {
   $("#apTxt").textContent = "AP " + (100 - pct) + "%";
   renderRecs(recommend(en, slots[0], pct));
   renderChampTabs(slots);
-  if (window.renderPastNotes) renderPastNotes(slots);
   $("#result").hidden = false;
   $("#result").scrollIntoView({ behavior: "smooth" });
 };
@@ -306,6 +291,6 @@ $("#go").onclick = function () {
 </script>
 <script src="champ.js"></script>
 <script src="stats.js"></script>
-<script src="journal.js"></script>
+<script src="review.js"></script>
 </body>
 </html>
